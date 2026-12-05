@@ -1,0 +1,7 @@
+/build/
+/data/
+__pycache__/
+*.pyc
+/src/sniffer/src/*.o
+/src/sniffer/capture_packets
+/src/sniffer/capture_packets.exe
