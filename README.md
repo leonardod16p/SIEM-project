@@ -4,6 +4,8 @@ Coletor local de tráfego para Windows e Linux, com coleta de eventos e atividad
 
 ## Arquitetura
 
+O [mapa de telemetria](docs/mapa-telemetria.md) relaciona ações no computador e na rede com as fontes que deixam evidências e a cobertura atual do coletor.
+
 ```mermaid
 flowchart LR
     Network["Interface de rede"] --> Sensor["Sniffer em C++"]
