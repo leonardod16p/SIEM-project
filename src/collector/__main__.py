@@ -10,6 +10,8 @@ import webbrowser
 
 from .capture import CaptureError, CaptureService
 from .store import Store
+from .system_logs import SystemLogService
+from .windows_events import CHANNELS, supported as windows_events_supported
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +67,7 @@ class CollectorHandler(BaseHTTPRequestHandler):
     def route_api(self, route, write):
         capture = self.server.capture
         store = capture.store
+        system = self.server.system
         parts = route.path.strip("/").split("/")
         if write:
             data = self.read_json()
@@ -73,39 +76,67 @@ class CollectorHandler(BaseHTTPRequestHandler):
                 if not isinstance(interface, str) or not interface:
                     raise RequestError(HTTPStatus.BAD_REQUEST, "Escolha uma interface.")
                 return {"id": capture.start(interface)}, HTTPStatus.CREATED
-            if parts == ["api", "capture", "stop"]:
+            if parts == ["api", "logs", "start"]:
+                return {"id": system.start(data.get("channels"))}, HTTPStatus.CREATED
+            if parts in (["api", "capture", "stop"], ["api", "logs", "stop"]):
                 session_id = data.get("id")
                 if type(session_id) is not int or session_id < 1:
                     raise RequestError(HTTPStatus.BAD_REQUEST, "Selecione a sessão ativa.")
-                capture.stop(session_id)
-                return {"active": capture.active_state()}, HTTPStatus.OK
+                service = system if parts[1] == "logs" else capture
+                service.stop(session_id)
+                return {"active": service.active_state()}, HTTPStatus.OK
         elif parts == ["api", "interfaces"]:
             return capture.interfaces(), HTTPStatus.OK
-        elif parts == ["api", "sessions"]:
-            active = capture.active_state()
-            sessions = store.sessions()
+        elif parts == ["api", "log-channels"]:
+            return {"channels": CHANNELS if windows_events_supported() else []}, HTTPStatus.OK
+        elif parts[:2] == ["api", "sessions"]:
+            return self.read_sessions(parts[2:], parse_qs(route.query))
+        raise RequestError(HTTPStatus.NOT_FOUND, "Página não encontrada.")
+
+    def read_sessions(self, parts, query):
+        def value(name, default=""):
+            return query.get(name, [default])[0]
+
+        source = value("source", "network")
+        if source not in ("network", "system"):
+            raise RequestError(HTTPStatus.BAD_REQUEST, "Fonte de dados inválida.")
+        service = self.server.system if source == "system" else self.server.capture
+        store = service.store
+        active = service.active_state()
+        if not parts:
+            sessions = store.sessions(source)
             for session in sessions:
                 self.capture_status(session, active)
             return {"active": active, "sessions": sessions}, HTTPStatus.OK
-        elif len(parts) in (3, 4) and parts[:2] == ["api", "sessions"]:
-            session_id = int(parts[2])
-            active = capture.active_state()
-            if len(parts) == 3:
-                session = store.session(session_id)
-                if session is None:
-                    raise RequestError(HTTPStatus.NOT_FOUND, "Sessão não encontrada.")
-                self.capture_status(session, active)
-                return session, HTTPStatus.OK
-            if parts[3] == "packets":
-                if not store.has_session(session_id):
-                    raise RequestError(HTTPStatus.NOT_FOUND, "Sessão não encontrada.")
-                query = parse_qs(route.query)
-                packets, before = store.packets(
-                    session_id, query.get("ip", [""])[0][:64],
-                    query.get("protocol", [""])[0][:24], int(query.get("before", ["0"])[0]),
-                )
-                return {"packets": packets, "before": before}, HTTPStatus.OK
-        raise RequestError(HTTPStatus.NOT_FOUND, "Página não encontrada.")
+
+        session_id = int(parts[0])
+        if len(parts) == 1:
+            session = store.session(session_id, source)
+            if session is None:
+                raise RequestError(HTTPStatus.NOT_FOUND, "Sessão não encontrada.")
+            self.capture_status(session, active)
+            return session, HTTPStatus.OK
+
+        records_key = "events" if source == "system" else "packets"
+        if parts[1] != records_key or len(parts) > 3:
+            raise RequestError(HTTPStatus.NOT_FOUND, "Página não encontrada.")
+        if not store.has_session(session_id, source):
+            raise RequestError(HTTPStatus.NOT_FOUND, "Sessão não encontrada.")
+        if len(parts) == 3:
+            record = store.record_detail(source, session_id, int(parts[2]))
+            if record is None:
+                raise RequestError(HTTPStatus.NOT_FOUND, "Registro não encontrado nesta sessão.")
+            return record, HTTPStatus.OK
+        before = int(value("before", "0"))
+        if source == "system":
+            rows, before = store.system_events(
+                session_id, value("search")[:120], value("channel")[:32], value("level"), before,
+            )
+        else:
+            rows, before = store.packets(
+                session_id, value("ip")[:64], value("protocol")[:24], before,
+            )
+        return {records_key: rows, "before": before}, HTTPStatus.OK
 
     @staticmethod
     def capture_status(session, active):
@@ -150,7 +181,9 @@ class CollectorServer(ThreadingHTTPServer):
     def __init__(self, port, sniffer, db_path):
         super().__init__(("127.0.0.1", port), CollectorHandler)
         try:
-            self.capture = CaptureService(sniffer, Store(db_path), self.server_port)
+            store = Store(db_path)
+            self.capture = CaptureService(sniffer, store, self.server_port)
+            self.system = SystemLogService(store)
         except Exception:
             self.server_close()
             raise
@@ -179,6 +212,7 @@ def main():
                 pass
             finally:
                 server.capture.stop()
+                server.system.stop()
     except (OSError, sqlite3.Error) as exc:
         parser.exit(1, f"Não foi possível iniciar o coletor: {exc}\n")
 

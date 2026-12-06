@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SIEM Project · Coleta de rede</title>
+    <title>SIEM Project · Coleta</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/style.css">
     <script src="/app.js" defer></script>
@@ -11,30 +11,40 @@
 <body>
     <aside class="sidebar">
         <div class="brand"><span class="brand-icon" aria-hidden="true"></span> SIEM Project</div>
+        <div class="section-label">Fontes</div>
+        <nav class="sources" aria-label="Fontes de coleta">
+            <button id="network-source" type="button" class="session-button" aria-pressed="true">Rede</button>
+            <button id="system-source" type="button" class="session-button" aria-pressed="false">Sistema</button>
+        </nav>
         <div class="section-label">Sessões</div>
         <nav id="sessions" aria-label="Histórico de sessões"></nav>
         <p id="no-sessions" class="sidebar-note">As capturas aparecem aqui.</p>
     </aside>
     <main>
         <header class="page-header">
-            <h1>Coleta de rede</h1>
+            <h1 id="heading">Coleta de rede</h1>
             <span class="status" id="service-status" data-state="idle">Conectando</span>
         </header>
 
         <section class="capture-controls" aria-label="Controles de captura">
-            <div class="interface-field">
+            <div id="network-settings" class="interface-field">
                 <label for="interface">Interface de rede</label>
                 <select id="interface" disabled><option value="">Buscando interfaces…</option></select>
             </div>
             <button id="reload-interfaces" type="button" class="secondary">Atualizar interfaces</button>
+            <fieldset id="system-settings" hidden>
+                <legend>Canais do Windows</legend>
+                <div id="log-channels"></div>
+                <span id="channels-note">Lendo canais disponíveis…</span>
+            </fieldset>
             <button id="start" type="button" class="primary" disabled>Iniciar captura</button>
             <button id="stop" type="button" class="stop" hidden>Parar captura</button>
         </section>
         <p id="error" class="error" role="alert" hidden></p>
 
         <dl class="summary">
-            <div><dt>Pacotes registrados</dt><dd id="packet-count">—</dd></div>
-            <div><dt>Volume observado</dt><dd id="total-bytes">—</dd></div>
+            <div><dt id="count-label">Pacotes registrados</dt><dd id="packet-count">—</dd></div>
+            <div><dt id="volume-label">Volume observado</dt><dd id="total-bytes">—</dd></div>
             <div><dt>Início da sessão</dt><dd id="session-start" class="timestamp">—</dd></div>
         </dl>
 
@@ -45,10 +55,11 @@
                     <span id="viewing" class="viewing"></span>
                 </div>
                 <form id="filters" class="filters">
-                    <label class="sr-only" for="ip-filter">Filtrar por IP</label>
-                    <input id="ip-filter" type="search" maxlength="64" placeholder="Filtrar por IP">
-                    <label class="sr-only" for="protocol-filter">Filtrar por protocolo</label>
-                    <select id="protocol-filter">
+                    <div id="network-filters" class="filter-group">
+                        <label class="sr-only" for="ip-filter">Filtrar por IP</label>
+                        <input id="ip-filter" type="search" maxlength="64" placeholder="Filtrar por IP">
+                        <label class="sr-only" for="protocol-filter">Filtrar por protocolo</label>
+                        <select id="protocol-filter">
                         <option value="">Todos os protocolos</option>
                         <option value="TCP">TCP</option>
                         <option value="UDP">UDP</option>
@@ -59,18 +70,46 @@
                         <option value="IPv4">IPv4</option>
                         <option value="IPv6">IPv6</option>
                         <option value="Outro">Outro</option>
-                    </select>
+                        </select>
+                    </div>
+                    <div id="system-filters" class="filter-group" hidden>
+                        <label class="sr-only" for="event-filter">Filtrar por provedor ou ID</label>
+                        <input id="event-filter" type="search" maxlength="120" placeholder="Provedor ou ID">
+                        <label class="sr-only" for="channel-filter">Filtrar por canal</label>
+                        <select id="channel-filter">
+                            <option value="">Todos os canais</option>
+                            <option value="System">System</option>
+                            <option value="Application">Application</option>
+                        </select>
+                        <label class="sr-only" for="level-filter">Filtrar por nível</label>
+                        <select id="level-filter">
+                            <option value="">Todos os níveis</option>
+                            <option value="1">Crítico</option>
+                            <option value="2">Erro</option>
+                            <option value="3">Aviso</option>
+                            <option value="4">Informação</option>
+                            <option value="5">Detalhado</option>
+                            <option value="0">Não especificado</option>
+                        </select>
+                    </div>
                 </form>
             </div>
             <div class="table-scroll">
                 <table>
                     <thead>
-                        <tr>
+                        <tr id="network-columns">
                             <th scope="col">Horário</th>
                             <th scope="col">Origem</th>
                             <th scope="col">Destino</th>
                             <th scope="col">Protocolo</th>
                             <th scope="col" class="size">Tamanho</th>
+                        </tr>
+                        <tr id="system-columns" hidden>
+                            <th scope="col">Horário</th>
+                            <th scope="col">Canal</th>
+                            <th scope="col">Provedor</th>
+                            <th scope="col">ID do evento</th>
+                            <th scope="col">Nível</th>
                         </tr>
                     </thead>
                     <tbody id="packet-rows"></tbody>
@@ -81,6 +120,14 @@
                 <button type="button" class="secondary" id="latest">Mais recentes</button>
                 <button type="button" class="secondary" id="older">Anteriores</button>
             </div>
+        </section>
+        <section class="inspector" aria-labelledby="detail-title">
+            <div class="panel-header">
+                <h2 id="detail-title">Detalhes do pacote</h2>
+                <span id="record-label" class="viewing"></span>
+            </div>
+            <p id="detail-note" class="empty">Selecione um pacote da lista.</p>
+            <div id="detail-sections"></div>
         </section>
     </main>
 </body>
