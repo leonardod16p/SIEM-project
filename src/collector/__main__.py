@@ -12,7 +12,7 @@ import webbrowser
 from .capture import CaptureError, CaptureService
 from .store import Store
 from .system_logs import SYSTEM_SOURCES, SystemLogService
-from .timeline import KINDS, parse_cursor, timeline_page
+from .timeline import KINDS, parse_cursor, parse_focus, timeline_page
 from .windows_events import CHANNEL_LABELS, defender_status, event_display, supported as windows_events_supported
 
 
@@ -100,8 +100,12 @@ class CollectorHandler(BaseHTTPRequestHandler):
             until = int(query["until"][0]) if "until" in query else None
             if since is not None and until is not None and since > until:
                 raise RequestError(HTTPStatus.BAD_REQUEST, "A data inicial deve vir antes da final.")
+            try:
+                focus = parse_focus(query.get("ip", [""])[0].strip())
+            except ValueError as exc:
+                raise RequestError(HTTPStatus.BAD_REQUEST, "Informe um endereço IPv4 ou IPv6 válido.") from exc
             return timeline_page(store, kind, query.get("search", [""])[0][:120],
-                                 since, until, parse_cursor(query.get("before", [""])[0])), HTTPStatus.OK
+                                 since, until, parse_cursor(query.get("before", [""])[0]), focus), HTTPStatus.OK
         elif parts == ["api", "log-channels"]:
             return {
                 "channels": SYSTEM_SOURCES if windows_events_supported() else [],
