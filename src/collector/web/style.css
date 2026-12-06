@@ -59,6 +59,20 @@ body {
 }
 .sources .session-button { display: block; text-align: center; }
 .sources .session-button[aria-pressed="true"] { border-color: #6a90bd; background: #253754; }
+.sources a {
+    display: block;
+    text-decoration: none;
+    color: #e8eef7;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 9px;
+    font-size: 14px;
+    font-weight: 650;
+    text-align: center;
+}
+.sources a:hover { background: #202f47; }
+.sources .timeline-nav { grid-column: 1 / -1; }
+.sources a[aria-current="page"] { border-color: #6a90bd; background: #253754; }
 .sidebar-note {
     margin: 11px 9px;
     font-size: 13px;
@@ -204,6 +218,14 @@ tbody tr.selected-row { background: #e6f0fc; }
 .protocol[data-protocol="level-4"] { color: #22614f; background: #e5f5ed; }
 .empty { text-align: center; color: var(--muted); padding: 34px 16px; margin: 0; }
 .pager { justify-content: end; border-top: 1px solid var(--line); padding: 9px 12px; }
+.timeline-description { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.timeline-filters { margin-bottom: 16px; }
+.timeline-filters input { max-width: 100%; }
+.timeline-table .table-scroll { max-height: 64vh; }
+.timeline-table tbody tr { cursor: default; }
+.timeline-table td { font-family: inherit; }
+.timeline-subject { max-width: 330px; overflow: hidden; text-overflow: ellipsis; }
+.record-link { color: #174e91; }
 .inspector { margin-top: 15px; }
 .inspector details { border-top: 1px solid var(--line); }
 .inspector summary { cursor: pointer; background: #f5f7fa; padding: 10px 16px; font-weight: 650; font-size: 14px; }

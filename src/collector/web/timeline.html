@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SIEM Project · Linha do tempo</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/timeline.js" defer></script>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand"><span class="brand-icon" aria-hidden="true"></span> SIEM Project</div>
+        <div class="section-label">Fontes</div>
+        <nav class="sources" aria-label="Fontes de coleta">
+            <a href="/" class="source-link">Rede</a>
+            <a href="/?source=system" class="source-link">Sistema</a>
+            <a href="/timeline" class="timeline-nav" aria-current="page">Linha do tempo</a>
+        </nav>
+    </aside>
+    <main>
+        <header class="page-header">
+            <div>
+                <h1>Linha do tempo</h1>
+                <p class="timeline-description">Pacotes, processos e eventos do Windows das sessões gravadas.</p>
+            </div>
+            <button id="timeline-refresh" class="secondary" type="button">Atualizar</button>
+        </header>
+        <form id="timeline-filters" class="capture-controls timeline-filters">
+            <div>
+                <label for="timeline-kind">Tipo</label>
+                <select id="timeline-kind">
+                    <option value="">Todos os tipos</option>
+                    <option value="packet">Pacotes de rede</option>
+                    <option value="process">Processos</option>
+                    <option value="windows">Eventos do Windows</option>
+                </select>
+            </div>
+            <div>
+                <label for="timeline-search">Busca</label>
+                <input id="timeline-search" type="search" maxlength="120" placeholder="IP, processo, provedor ou ID">
+            </div>
+            <div>
+                <label for="timeline-start">De</label>
+                <input id="timeline-start" type="datetime-local" step="1">
+            </div>
+            <div>
+                <label for="timeline-end">Até</label>
+                <input id="timeline-end" type="datetime-local" step="1">
+            </div>
+            <button type="submit" class="primary">Aplicar filtros</button>
+        </form>
+        <p id="timeline-error" class="error" role="alert" hidden></p>
+        <section class="packets timeline-table" aria-labelledby="timeline-title">
+            <div class="panel-header">
+                <h2 id="timeline-title">Registros</h2>
+                <span id="timeline-page" class="viewing" aria-live="polite"></span>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Horário local</th>
+                            <th scope="col">Fonte</th>
+                            <th scope="col">Ação</th>
+                            <th scope="col">Origem ou destino</th>
+                            <th scope="col">Sessão</th>
+                        </tr>
+                    </thead>
+                    <tbody id="timeline-rows"></tbody>
+                </table>
+            </div>
+            <p id="timeline-empty" class="empty">Lendo o histórico…</p>
+            <div id="timeline-pager" class="pager" hidden>
+                <button type="button" class="secondary" id="timeline-latest">Mais recentes</button>
+                <button type="button" class="secondary" id="timeline-older">Anteriores</button>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

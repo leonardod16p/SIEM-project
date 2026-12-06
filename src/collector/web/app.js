@@ -10,7 +10,7 @@ const ui = Object.fromEntries([
     "log-channels", "channels-note", "count-label", "volume-label", "packets-title",
     "network-filters", "system-filters", "event-filter", "channel-filter", "level-filter",
     "network-columns", "system-columns", "detail-title", "detail-note", "detail-sections",
-    "record-label", "defender-status", "defender-result", "check-defender",
+    "record-label", "defender-status", "defender-result", "check-defender", "timeline-link",
 ].map((id) => [id, byId(id)]));
 
 const labels = {
@@ -89,7 +89,8 @@ function selectedChannels() {
 
 async function loadChannels() {
     try {
-        const { channels, labels } = await request("/api/log-channels");
+        const { channels, labels, timeline } = await request("/api/log-channels");
+        ui["timeline-link"].hidden = !timeline;
         state.defenderAvailable = channels.some((channel) => labels?.[channel] === "Microsoft Defender");
         ui["channels-note"].textContent = channels.length
             ? "Escolha as fontes que quer acompanhar nesta sessão."
@@ -491,5 +492,13 @@ ui.latest.addEventListener("click", () => changePage());
 ui.older.addEventListener("click", () => changePage(state.next));
 loadInterfaces();
 loadChannels();
+const linkedRecord = new URLSearchParams(location.search);
+if (linkedRecord.get("source") === "system") selectSource("system");
+const linkedSessionId = Number(linkedRecord.get("session"));
+const linkedRecordId = Number(linkedRecord.get("record"));
+if (Number.isSafeInteger(linkedSessionId) && linkedSessionId > 0) {
+    selectSession(linkedSessionId);
+    if (Number.isSafeInteger(linkedRecordId) && linkedRecordId > 0) inspectRecord(linkedRecordId);
+}
 refresh();
 setInterval(refresh, 1500);
