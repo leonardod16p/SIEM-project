@@ -37,6 +37,10 @@
                 </select>
             </div>
             <div>
+                <label for="timeline-ip">IP em foco</label>
+                <input id="timeline-ip" type="search" maxlength="64" placeholder="IPv4 ou IPv6">
+            </div>
+            <div>
                 <label for="timeline-search">Busca</label>
                 <input id="timeline-search" type="search" maxlength="120" placeholder="IP, processo, provedor ou ID">
             </div>
@@ -51,6 +55,35 @@
             <button type="submit" class="primary">Aplicar filtros</button>
         </form>
         <p id="timeline-error" class="error" role="alert" hidden></p>
+        <section id="ip-summary" class="packets ip-summary" aria-labelledby="ip-title" hidden>
+            <div class="panel-header">
+                <div>
+                    <h2 id="ip-title"></h2>
+                    <p class="timeline-description" id="ip-description"></p>
+                </div>
+                <button id="ip-clear" type="button" class="secondary">Limpar foco</button>
+            </div>
+            <dl class="ip-metrics">
+                <div><dt>Pacotes</dt><dd id="ip-packets">0</dd></div>
+                <div><dt>Saída</dt><dd id="ip-sent">0</dd></div>
+                <div><dt>Entrada</dt><dd id="ip-received">0</dd></div>
+                <div><dt>Mesmo IP nas duas pontas</dt><dd id="ip-same">0</dd></div>
+            </dl>
+            <div class="table-scroll">
+                <table aria-label="Pacotes agrupados pelo outro IP">
+                    <thead>
+                        <tr>
+                            <th scope="col">Outro IP</th>
+                            <th scope="col" class="size">Saída</th>
+                            <th scope="col" class="size">Entrada</th>
+                            <th scope="col" class="size">Pacotes</th>
+                            <th scope="col" class="size">Volume</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ip-peers"></tbody>
+                </table>
+            </div>
+        </section>
         <section class="packets timeline-table" aria-labelledby="timeline-title">
             <div class="panel-header">
                 <h2 id="timeline-title">Registros</h2>
