@@ -10,7 +10,7 @@ const ui = Object.fromEntries([
     "log-channels", "channels-note", "count-label", "volume-label", "packets-title",
     "network-filters", "system-filters", "event-filter", "channel-filter", "level-filter",
     "network-columns", "system-columns", "detail-title", "detail-note", "detail-sections",
-    "record-label",
+    "record-label", "defender-status", "defender-result", "check-defender",
 ].map((id) => [id, byId(id)]));
 
 const labels = {
@@ -20,7 +20,7 @@ const labels = {
 const state = {
     active: null, session: null, before: null, next: null, busy: false,
     refreshing: false, revision: 0, updated: false,
-    source: "network", selected: null, detailRequest: 0, rowsKey: "",
+    source: "network", selected: null, detailRequest: 0, rowsKey: "", defenderAvailable: false,
     history: { network: null, system: null },
 };
 const levels = ["Não especificado", "Crítico", "Erro", "Aviso", "Informação", "Detalhado"];
@@ -54,6 +54,7 @@ function showError(message = "") {
 
 function updateControls(status) {
     const system = state.source === "system";
+    ui["defender-status"].hidden = !system || !state.defenderAvailable;
     ui.start.hidden = Boolean(state.active);
     ui.stop.hidden = !state.active;
     ui.start.disabled = state.busy || (system ? selectedChannels().length === 0 : !ui.interface.value);
@@ -88,24 +89,46 @@ function selectedChannels() {
 
 async function loadChannels() {
     try {
-        const { channels } = await request("/api/log-channels");
+        const { channels, labels } = await request("/api/log-channels");
+        state.defenderAvailable = channels.some((channel) => labels?.[channel] === "Microsoft Defender");
         ui["channels-note"].textContent = channels.length
-            ? "Marque Processos para ver programas que iniciam ou encerram durante a sessão."
+            ? "Escolha as fontes que quer acompanhar nesta sessão."
             : "A coleta de eventos do sistema está disponível no Windows.";
         for (const channel of channels) {
+            const name = labels?.[channel] || channel;
             const label = document.createElement("label");
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
             checkbox.value = channel;
-            checkbox.checked = channel !== processSource;
+            checkbox.checked = channel === "System" || channel === "Application";
             checkbox.addEventListener("change", () => updateControls());
-            label.append(checkbox, channel);
+            label.append(checkbox, name);
             ui["log-channels"].append(label);
+            ui["channel-filter"].add(new Option(name, channel));
         }
     } catch (error) {
         ui["channels-note"].textContent = error.message;
     }
     updateControls();
+}
+
+async function checkDefender() {
+    const button = ui["check-defender"];
+    const output = ui["defender-result"];
+    button.disabled = true;
+    output.textContent = "Consultando o estado no Windows…";
+    try {
+        const status = await request("/api/defender/status");
+        const reading = (value, on, off) => value === true ? on : value === false ? off : "Indisponível";
+        const antivirus = reading(status.antivirus_enabled, "Ativo", "Desativado");
+        const realtime = reading(status.realtime_enabled, "Ativa", "Desativada");
+        output.textContent = "Antivírus: " + antivirus + " · Proteção em tempo real: "
+            + realtime + " · " + formatTime.format(status.checked_at_ms);
+    } catch (error) {
+        output.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
 }
 
 function renderSessions(sessions) {
@@ -202,9 +225,11 @@ function recordRow(record, system) {
     row.insertCell().append(control);
     row.addEventListener("click", () => inspectRecord(record.id));
     if (system) {
-        cell(row, record.channel);
+        cell(row, record.source_label || record.channel).title = record.channel;
         cell(row, record.provider || "—", "provider").title = record.provider;
-        cell(row, record.channel === processSource ? processActions[record.event_code] : record.event_code);
+        const action = record.channel === processSource ? processActions[record.event_code]
+            : record.action ? record.event_code + " · " + record.action : record.event_code;
+        cell(row, action, "event-summary").title = action;
         row.insertCell().append(badge(levelName(record.level), "level-" + record.level));
     } else {
         addressCell(row, record.source_ip, record.source_port);
@@ -271,7 +296,7 @@ function recordSections(record) {
     }
     if (state.source === "system") {
         const sections = [detailSection("Evento do Windows", [
-            ["Horário (UTC)", time], ["Canal", record.channel], ["Provedor", record.provider],
+            ["Horário (UTC)", time], ["Ação", record.action], ["Canal", record.channel], ["Provedor", record.provider],
             ["ID do evento", record.event_code], ["Nível", levelName(record.level)],
             ["Computador", record.computer], ["Número do registro no canal", record.record_id],
         ], true)];
@@ -414,6 +439,7 @@ function selectSource(source) {
     ui.start.disabled = true;
     ui.stop.hidden = true;
     ui.start.hidden = false;
+    ui["defender-status"].hidden = !system || !state.defenderAvailable;
     showError();
     clearInspector();
     changePage();
@@ -449,6 +475,7 @@ ui.interface.addEventListener("change", () => updateControls());
 ui["network-source"].addEventListener("click", () => selectSource("network"));
 ui["system-source"].addEventListener("click", () => selectSource("system"));
 ui["reload-interfaces"].addEventListener("click", loadInterfaces);
+ui["check-defender"].addEventListener("click", checkDefender);
 ui.start.addEventListener("click", () => changeCapture("start"));
 ui.stop.addEventListener("click", () => changeCapture("stop"));
 ui.filters.addEventListener("submit", (event) => {

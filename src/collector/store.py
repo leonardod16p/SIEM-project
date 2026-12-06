@@ -3,6 +3,8 @@ import json
 import sqlite3
 import time
 
+from .windows_events import UPDATE_PROVIDER, WINDOWS_UPDATE
+
 
 def now_ms():
     return time.time_ns() // 1_000_000
@@ -162,7 +164,10 @@ class Store:
         if search:
             conditions.append("(instr(lower(provider), lower(?)) > 0 OR CAST(event_code AS TEXT) = ?)")
             values.extend((search, search))
-        if channel:
+        if channel == WINDOWS_UPDATE:
+            conditions.append("(channel = ? OR (channel = 'System' AND provider = ?))")
+            values.extend((WINDOWS_UPDATE, UPDATE_PROVIDER))
+        elif channel:
             conditions.append("channel = ?")
             values.append(channel)
         if level != "":

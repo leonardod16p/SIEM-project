@@ -41,6 +41,13 @@
             <button id="stop" type="button" class="stop" hidden>Parar captura</button>
         </section>
         <p id="error" class="error" role="alert" hidden></p>
+        <section id="defender-status" class="defender-status" aria-labelledby="defender-title" hidden>
+            <div>
+                <h2 id="defender-title">Estado atual do Defender</h2>
+                <p id="defender-result" role="status">Consulte o estado atual do antivírus e da proteção em tempo real.</p>
+            </div>
+            <button id="check-defender" class="secondary" type="button">Consultar proteção</button>
+        </section>
 
         <dl class="summary">
             <div><dt id="count-label">Pacotes registrados</dt><dd id="packet-count">—</dd></div>
@@ -78,9 +85,6 @@
                         <label class="sr-only" for="channel-filter">Filtrar por fonte</label>
                         <select id="channel-filter">
                             <option value="">Todas as fontes</option>
-                            <option value="System">System</option>
-                            <option value="Application">Application</option>
-                            <option value="Processos">Processos</option>
                         </select>
                         <label class="sr-only" for="level-filter">Filtrar por nível</label>
                         <select id="level-filter">

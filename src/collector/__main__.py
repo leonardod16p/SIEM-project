@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 import threading
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
@@ -11,7 +12,7 @@ import webbrowser
 from .capture import CaptureError, CaptureService
 from .store import Store
 from .system_logs import SYSTEM_SOURCES, SystemLogService
-from .windows_events import supported as windows_events_supported
+from .windows_events import CHANNEL_LABELS, defender_status, event_display, supported as windows_events_supported
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,7 +89,19 @@ class CollectorHandler(BaseHTTPRequestHandler):
         elif parts == ["api", "interfaces"]:
             return capture.interfaces(), HTTPStatus.OK
         elif parts == ["api", "log-channels"]:
-            return {"channels": SYSTEM_SOURCES if windows_events_supported() else []}, HTTPStatus.OK
+            return {
+                "channels": SYSTEM_SOURCES if windows_events_supported() else [],
+                "labels": CHANNEL_LABELS,
+            }, HTTPStatus.OK
+        elif parts == ["api", "defender", "status"]:
+            if not windows_events_supported():
+                raise RequestError(HTTPStatus.NOT_FOUND, "Esse estado está disponível no Windows.")
+            try:
+                return defender_status(), HTTPStatus.OK
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                self.log_error("Consulta ao Defender: %s", exc)
+                raise RequestError(HTTPStatus.SERVICE_UNAVAILABLE,
+                                   "O Windows não retornou o estado atual do Defender.") from exc
         elif parts[:2] == ["api", "sessions"]:
             return self.read_sessions(parts[2:], parse_qs(route.query))
         raise RequestError(HTTPStatus.NOT_FOUND, "Página não encontrada.")
@@ -126,12 +139,16 @@ class CollectorHandler(BaseHTTPRequestHandler):
             record = store.record_detail(source, session_id, int(parts[2]))
             if record is None:
                 raise RequestError(HTTPStatus.NOT_FOUND, "Registro não encontrado nesta sessão.")
+            if source == "system":
+                record.update(event_display(record))
             return record, HTTPStatus.OK
         before = int(value("before", "0"))
         if source == "system":
             rows, before = store.system_events(
-                session_id, value("search")[:120], value("channel")[:32], value("level"), before,
+                session_id, value("search")[:120], value("channel")[:128], value("level"), before,
             )
+            for row in rows:
+                row.update(event_display(row))
         else:
             rows, before = store.packets(
                 session_id, value("ip")[:64], value("protocol")[:24], before,

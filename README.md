@@ -4,11 +4,13 @@ Coletor local de tráfego para Windows e Linux, com coleta de eventos e atividad
 
 ## Arquitetura
 
+O [mapa de telemetria](docs/mapa-telemetria.md) relaciona ações no computador e na rede com as fontes que deixam evidências e a cobertura atual do coletor.
+
 ```mermaid
 flowchart LR
     Network["Interface de rede"] --> Sensor["Sniffer em C++"]
     Sensor -->|"JSON pela saída padrão"| Collector["Serviço local em Python"]
-    Windows["Windows Event Log"] -->|"Eventos dos canais System e Application"| Reader["Leitor de eventos em Python"]
+    Windows["Windows Event Log"] -->|"Eventos dos canais selecionados"| Reader["Leitor de eventos em Python"]
     Reader -->|"Campos normalizados"| Collector
     Processes["Lista de processos do Windows"] -->|"Início e encerramento observados"| Collector
     Collector -->|"Grava e consulta"| DB[("SQLite")]
@@ -50,7 +52,9 @@ O processo do sniffer precisa de permissão de captura na interface escolhida. P
 
 Em **Rede**, escolha uma interface e clique em **Iniciar captura**. Para um teste local, selecione o loopback e gere tráfego para `127.0.0.1` ou `::1`. Filtre por IP ou protocolo e selecione uma linha para expandir o quadro e os cabeçalhos, como Ethernet, IPv4, IPv6, TCP e UDP, conforme o pacote.
 
-Em **Sistema**, selecione `System`, `Application` ou ambos e clique em **Iniciar coleta**. Filtre pelo provedor, ID, canal ou nível. Selecione um evento para abrir seus detalhes.
+Em **Sistema**, escolha as fontes e clique em **Iniciar coleta**. As opções padrão são `System` e `Application`. **Plug and Play** registra configuração e início de dispositivos. **Windows Update** inclui o canal operacional e os registros do provedor de atualizações em `System`, como instalações e falhas. **Microsoft Defender** inclui varreduras, detecções e alterações de proteção. Filtre pela origem, ID, fonte ou nível e selecione um evento para abrir os detalhes.
+
+Em **Estado atual do Defender**, use **Consultar proteção** para ler o estado do antivírus e da proteção em tempo real no Windows. O resultado é uma consulta pontual com horário. Na coleta, os eventos 5000 e 5001 mostram que a proteção em tempo real foi ativada ou desativada naquele momento. O evento 5007 indica uma alteração de configuração. [Eventos do Defender](https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus)
 
 Marque **Processos** antes de iniciar uma sessão para acompanhar o início e o encerramento de executáveis. Depois de iniciar, abra o VS Code e filtre por `Code.exe`. Os registros mostram a hora observada, o executável, o PID e o PID do processo pai. O coletor usa a primeira lista de processos como referência e lê a lista novamente a cada meio segundo, aproximadamente. Processos que começam e terminam entre duas leituras podem passar despercebidos.
 

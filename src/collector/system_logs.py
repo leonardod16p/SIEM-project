@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 import threading
 
 from .capture import CaptureError
-from .windows_events import CHANNELS, EVENT_BATCH_SIZE, WindowsEvents, supported
+from .windows_events import CHANNEL_LABELS, CHANNELS, EVENT_BATCH_SIZE, WindowsEvents, supported
 from .windows_processes import PROCESS_CHANNEL, ProcessMonitor
 
 
@@ -39,7 +39,7 @@ class SystemLogService:
         with self.lock:
             if self.active:
                 raise CaptureError("Já existe uma coleta de eventos ativa.")
-            label = " · ".join(channels)
+            label = " · ".join(CHANNEL_LABELS.get(channel, channel) for channel in channels)
             session_id = self.store.create_session(",".join(channels), label, source="system")
             active = LogCapture(session_id)
             active.worker = threading.Thread(
