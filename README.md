@@ -1,6 +1,6 @@
 # SIEM Project
 
-Coletor local de tráfego para Windows e Linux e de eventos do Windows. A interface web permite iniciar coletas, filtrar os registros e abrir os detalhes de um pacote ou evento.
+Coletor local de tráfego para Windows e Linux, com coleta de eventos e atividade de processos no Windows. A interface web permite iniciar coletas, filtrar os registros e abrir os detalhes de um pacote ou evento.
 
 ## Arquitetura
 
@@ -10,6 +10,7 @@ flowchart LR
     Sensor -->|"JSON pela saída padrão"| Collector["Serviço local em Python"]
     Windows["Windows Event Log"] -->|"Eventos dos canais System e Application"| Reader["Leitor de eventos em Python"]
     Reader -->|"Campos normalizados"| Collector
+    Processes["Lista de processos do Windows"] -->|"Início e encerramento observados"| Collector
     Collector -->|"Grava e consulta"| DB[("SQLite")]
     Browser["Interface web no navegador"] <-->|"Controles e consultas por HTTP"| Collector
 ```
@@ -17,7 +18,7 @@ flowchart LR
 ### Como os dados passam pelo sistema
 
 1. **Rede.** Ao iniciar a captura na interface web, o serviço Python abre o sniffer como um processo separado. O sniffer lê a interface de rede, decodifica os cabeçalhos disponíveis e escreve um objeto JSON por pacote. O Python lê cada linha e grava os metadados e os detalhes de cada camada. [Código do sensor](src/sniffer) · [Controle da captura](src/collector/capture.py)
-2. **Sistema.** O serviço abre uma assinatura local do Windows Event Log nos canais selecionados. O leitor recebe os novos eventos, transforma o XML do Windows em campos como horário, canal, provedor, ID e nível, e grava os dados específicos e a mensagem quando disponível. A captura de rede e a coleta de eventos podem rodar em paralelo. [Leitor do Windows](src/collector/windows_events.py) · [Controle da coleta](src/collector/system_logs.py)
+2. **Sistema.** O serviço abre uma assinatura local do Windows Event Log nos canais selecionados. O leitor recebe os novos eventos, transforma o XML do Windows em campos como horário, canal, provedor, ID e nível, e grava os dados específicos e a mensagem quando disponível. Com **Processos** selecionado, o serviço também observa entradas e saídas na lista de processos do Windows. A captura de rede e a coleta do sistema podem rodar em paralelo. [Leitor do Windows](src/collector/windows_events.py) · [Monitor de processos](src/collector/windows_processes.py) · [Controle da coleta](src/collector/system_logs.py)
 3. **Consulta.** O navegador usa a API HTTP local para iniciar e parar as sessões, listar os registros salvos e buscar os detalhes do registro selecionado. Cada linha da tabela é um resumo. Ao selecionar um pacote, você pode expandir os cabeçalhos por camada. Ao selecionar um evento, a interface mostra as informações do Windows em seções. [API HTTP](src/collector/__main__.py) · [Interface web](src/collector/web)
 
 ### O que fica no SQLite
@@ -51,13 +52,15 @@ Em **Rede**, escolha uma interface e clique em **Iniciar captura**. Para um test
 
 Em **Sistema**, selecione `System`, `Application` ou ambos e clique em **Iniciar coleta**. Filtre pelo provedor, ID, canal ou nível. Selecione um evento para abrir seus detalhes.
 
+Marque **Processos** antes de iniciar uma sessão para acompanhar o início e o encerramento de executáveis. Depois de iniciar, abra o VS Code e filtre por `Code.exe`. Os registros mostram a hora observada, o executável, o PID e o PID do processo pai. O coletor usa a primeira lista de processos como referência e lê a lista novamente a cada meio segundo, aproximadamente. Processos que começam e terminam entre duas leituras podem passar despercebidos.
+
 Use a barra lateral para acessar as sessões anteriores de cada fonte. A interface é servida em `127.0.0.1` e o sniffer exclui as conexões HTTP do próprio coletor.
 
 O sniffer também pode ser aberto diretamente no terminal. A opção `--list-interfaces` mostra a lista em JSON e `--capture INTERFACE` envia os registros de uma captura para a saída padrão.
 
 ## Testes
 
-Os testes automatizados cobrem a normalização dos eventos do Windows e a leitura das sessões gravadas com o esquema anterior do SQLite.
+Os testes automatizados cobrem a normalização dos eventos do Windows, o início e o encerramento de processos e a leitura das sessões gravadas com o esquema anterior do SQLite.
 
 ```sh
 python -m unittest discover -s tests -v

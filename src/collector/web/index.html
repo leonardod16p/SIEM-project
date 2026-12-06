@@ -33,7 +33,7 @@
             </div>
             <button id="reload-interfaces" type="button" class="secondary">Atualizar interfaces</button>
             <fieldset id="system-settings" hidden>
-                <legend>Canais do Windows</legend>
+                <legend>Fontes do Windows</legend>
                 <div id="log-channels"></div>
                 <span id="channels-note">Lendo canais disponíveis…</span>
             </fieldset>
@@ -73,13 +73,14 @@
                         </select>
                     </div>
                     <div id="system-filters" class="filter-group" hidden>
-                        <label class="sr-only" for="event-filter">Filtrar por provedor ou ID</label>
-                        <input id="event-filter" type="search" maxlength="120" placeholder="Provedor ou ID">
-                        <label class="sr-only" for="channel-filter">Filtrar por canal</label>
+                        <label class="sr-only" for="event-filter">Filtrar por origem ou ID</label>
+                        <input id="event-filter" type="search" maxlength="120" placeholder="Origem ou ID">
+                        <label class="sr-only" for="channel-filter">Filtrar por fonte</label>
                         <select id="channel-filter">
-                            <option value="">Todos os canais</option>
+                            <option value="">Todas as fontes</option>
                             <option value="System">System</option>
                             <option value="Application">Application</option>
+                            <option value="Processos">Processos</option>
                         </select>
                         <label class="sr-only" for="level-filter">Filtrar por nível</label>
                         <select id="level-filter">
@@ -106,9 +107,9 @@
                         </tr>
                         <tr id="system-columns" hidden>
                             <th scope="col">Horário</th>
-                            <th scope="col">Canal</th>
-                            <th scope="col">Provedor</th>
-                            <th scope="col">ID do evento</th>
+                            <th scope="col">Fonte</th>
+                            <th scope="col">Origem</th>
+                            <th scope="col">ID / Ação</th>
                             <th scope="col">Nível</th>
                         </tr>
                     </thead>

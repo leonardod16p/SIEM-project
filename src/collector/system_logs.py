@@ -1,9 +1,13 @@
-from contextlib import closing
+from contextlib import ExitStack, closing
 from dataclasses import dataclass, field
 import threading
 
 from .capture import CaptureError
-from .windows_events import CHANNELS, WindowsEvents, supported
+from .windows_events import CHANNELS, EVENT_BATCH_SIZE, WindowsEvents, supported
+from .windows_processes import PROCESS_CHANNEL, ProcessMonitor
+
+
+SYSTEM_SOURCES = (*CHANNELS, PROCESS_CHANNEL)
 
 
 @dataclass
@@ -29,9 +33,9 @@ class SystemLogService:
         if not supported():
             raise CaptureError("A coleta de eventos do sistema está disponível no Windows.")
         if (not isinstance(channels, list) or not channels
-                or any(channel not in CHANNELS for channel in channels)):
-            raise CaptureError("Escolha System, Application ou os dois canais.")
-        channels = tuple(channel for channel in CHANNELS if channel in channels)
+                or any(channel not in SYSTEM_SOURCES for channel in channels)):
+            raise CaptureError("Escolha pelo menos uma fonte do Windows.")
+        channels = tuple(channel for channel in SYSTEM_SOURCES if channel in channels)
         with self.lock:
             if self.active:
                 raise CaptureError("Já existe uma coleta de eventos ativa.")
@@ -48,14 +52,23 @@ class SystemLogService:
     def collect(self, active, channels):
         status, error = "stopped", None
         try:
-            windows = WindowsEvents()
-            with windows.listen(channels) as subscription, closing(self.store.connect()) as db:
+            log_channels = tuple(channel for channel in channels if channel in CHANNELS)
+            with ExitStack() as sources, closing(self.store.connect()) as db:
+                windows = WindowsEvents() if log_channels else None
+                subscription = sources.enter_context(windows.listen(log_channels)) if windows else None
+                processes = ProcessMonitor() if PROCESS_CHANNEL in channels else None
                 self.store.set_running(active.session_id)
-                with closing(windows.records(subscription, active.stopping)) as records:
+                while True:
+                    records = windows.read_batch(subscription) if windows else []
                     for record in records:
                         self.store.insert_system_event(db, active.session_id, record)
+                    if processes:
+                        for record in processes.poll():
+                            self.store.insert_system_event(db, active.session_id, record)
+                    if active.stopping.wait(0 if len(records) == EVENT_BATCH_SIZE else 0.2):
+                        break
         except Exception as exc:
-            status, error = "error", f"Coleta de eventos do Windows: {exc}"
+            status, error = "error", f"Coleta do sistema: {exc}"
         finally:
             try:
                 self.store.finish(active.session_id, status, error)

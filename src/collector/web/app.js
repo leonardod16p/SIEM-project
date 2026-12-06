@@ -24,6 +24,8 @@ const state = {
     history: { network: null, system: null },
 };
 const levels = ["Não especificado", "Crítico", "Erro", "Aviso", "Informação", "Detalhado"];
+const processSource = "Processos";
+const processActions = { 1: "Início", 2: "Encerramento" };
 const formatNumber = new Intl.NumberFormat("pt-BR");
 const formatTime = new Intl.DateTimeFormat("pt-BR", {
     hour: "2-digit", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3,
@@ -88,14 +90,14 @@ async function loadChannels() {
     try {
         const { channels } = await request("/api/log-channels");
         ui["channels-note"].textContent = channels.length
-            ? "Coleta os novos eventos a partir do início da sessão."
+            ? "Marque Processos para ver programas que iniciam ou encerram durante a sessão."
             : "A coleta de eventos do sistema está disponível no Windows.";
         for (const channel of channels) {
             const label = document.createElement("label");
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
             checkbox.value = channel;
-            checkbox.checked = true;
+            checkbox.checked = channel !== processSource;
             checkbox.addEventListener("change", () => updateControls());
             label.append(checkbox, channel);
             ui["log-channels"].append(label);
@@ -202,7 +204,7 @@ function recordRow(record, system) {
     if (system) {
         cell(row, record.channel);
         cell(row, record.provider || "—", "provider").title = record.provider;
-        cell(row, record.event_code);
+        cell(row, record.channel === processSource ? processActions[record.event_code] : record.event_code);
         row.insertCell().append(badge(levelName(record.level), "level-" + record.level));
     } else {
         addressCell(row, record.source_ip, record.source_port);
@@ -256,6 +258,17 @@ function detailSection(name, fields, open = false) {
 function recordSections(record) {
     const time = new Date(record.timestamp_us / 1000).toISOString();
     const details = record.details;
+    if (state.source === "system" && record.channel === processSource) {
+        return [detailSection("Atividade de processo", [
+            ["Horário observado (UTC)", time],
+            ["Ação", processActions[record.event_code]],
+            ["Executável", record.provider],
+            ["PID", details.execution.ProcessID],
+            ["PID do processo pai", details.execution.ParentProcessID],
+            ...details.fields,
+            ["Computador", record.computer],
+        ], true)];
+    }
     if (state.source === "system") {
         const sections = [detailSection("Evento do Windows", [
             ["Horário (UTC)", time], ["Canal", record.channel], ["Provedor", record.provider],
@@ -384,7 +397,7 @@ function selectSource(source) {
     ui["network-columns"].hidden = system;
     ui["system-columns"].hidden = !system;
     ui["count-label"].textContent = system ? "Eventos registrados" : "Pacotes registrados";
-    ui["volume-label"].textContent = system ? "Canais da sessão" : "Volume observado";
+    ui["volume-label"].textContent = system ? "Fontes da sessão" : "Volume observado";
     ui["packets-title"].textContent = system ? "Eventos" : "Pacotes";
     ui["detail-title"].textContent = system ? "Detalhes do evento" : "Detalhes do pacote";
     ui.start.textContent = system ? "Iniciar coleta" : "Iniciar captura";

@@ -14,6 +14,7 @@ ERROR_INSUFFICIENT_BUFFER = 122
 ERROR_NO_MORE_ITEMS = 259
 ERROR_TIMEOUT = 1460
 ERROR_INVALID_OPERATION = 4317
+EVENT_BATCH_SIZE = 32
 NAMESPACE = {"e": "http://schemas.microsoft.com/win/2004/08/events/event"}
 
 
@@ -79,34 +80,29 @@ class WindowsEvents:
                 self.close_event(subscription)
             self.close_signal(signal)
 
-    def records(self, subscription, stopping):
-        handles = (wintypes.HANDLE * 32)()
+    def read_batch(self, subscription):
+        handles = (wintypes.HANDLE * EVENT_BATCH_SIZE)()
         returned = wintypes.DWORD()
         # Read the pending subscription records even if Windows has not signaled the handle.
-        while True:
-            stopping_now = stopping.is_set()
-            if not self.next(subscription, len(handles), handles, 0, 0, ctypes.byref(returned)):
-                error = ctypes.get_last_error()
-                # Polling again after exhaustion can return INVALID_OPERATION until
-                # another event arrives on the still-active pull subscription.
-                if error not in (ERROR_NO_MORE_ITEMS, ERROR_TIMEOUT, ERROR_INVALID_OPERATION):
-                    raise ctypes.WinError(error)
-                if stopping_now:
-                    return
-                stopping.wait(0.2)
-                continue
-            try:
-                for index in range(returned.value):
-                    handle = handles[index]
-                    event = normalize_event(self.event_xml(handle))
-                    if event["provider"] and not event["details"]["message"]:
-                        event["details"]["message"] = self.event_message(handle, event["provider"])
-                    yield event
-            finally:
-                for index in range(returned.value):
-                    self.close_event(handles[index])
-            if stopping_now:
-                return
+        if not self.next(subscription, len(handles), handles, 0, 0, ctypes.byref(returned)):
+            error = ctypes.get_last_error()
+            # Polling again after exhaustion can return INVALID_OPERATION until
+            # another event arrives on the still-active pull subscription.
+            if error in (ERROR_NO_MORE_ITEMS, ERROR_TIMEOUT, ERROR_INVALID_OPERATION):
+                return []
+            raise ctypes.WinError(error)
+        records = []
+        try:
+            for index in range(returned.value):
+                handle = handles[index]
+                event = normalize_event(self.event_xml(handle))
+                if event["provider"] and not event["details"]["message"]:
+                    event["details"]["message"] = self.event_message(handle, event["provider"])
+                records.append(event)
+        finally:
+            for index in range(returned.value):
+                self.close_event(handles[index])
+        return records
 
     def event_xml(self, handle):
         used = wintypes.DWORD()

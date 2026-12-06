@@ -10,8 +10,8 @@ import webbrowser
 
 from .capture import CaptureError, CaptureService
 from .store import Store
-from .system_logs import SystemLogService
-from .windows_events import CHANNELS, supported as windows_events_supported
+from .system_logs import SYSTEM_SOURCES, SystemLogService
+from .windows_events import supported as windows_events_supported
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,7 +88,7 @@ class CollectorHandler(BaseHTTPRequestHandler):
         elif parts == ["api", "interfaces"]:
             return capture.interfaces(), HTTPStatus.OK
         elif parts == ["api", "log-channels"]:
-            return {"channels": CHANNELS if windows_events_supported() else []}, HTTPStatus.OK
+            return {"channels": SYSTEM_SOURCES if windows_events_supported() else []}, HTTPStatus.OK
         elif parts[:2] == ["api", "sessions"]:
             return self.read_sessions(parts[2:], parse_qs(route.query))
         raise RequestError(HTTPStatus.NOT_FOUND, "Página não encontrada.")

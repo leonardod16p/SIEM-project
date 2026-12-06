@@ -5,9 +5,30 @@ import unittest
 
 from src.collector.store import Store
 from src.collector.windows_events import normalize_event
+from src.collector.windows_processes import Process, process_changes
 
 
 class CollectorTests(unittest.TestCase):
+    def test_process_diff_reports_lifecycle_without_repeating_existing_processes(self):
+        parent = Process(10, 2, "explorer.exe")
+        code = Process(101, 10, "Code.exe")
+        previous = {10: parent}
+        current = {10: parent, 101: code}
+        self.assertEqual(process_changes(previous, previous, 100, "test"), [])
+        started, = process_changes(previous, current, 101, "test")
+        self.assertEqual((started["provider"], started["event_code"]), ("Code.exe", 1))
+        self.assertEqual(started["details"]["execution"], {"ProcessID": 101, "ParentProcessID": 10})
+        self.assertEqual(started["details"]["fields"], [["Processo pai", "explorer.exe"]])
+        exited, = process_changes(current, previous, 102, "test")
+        self.assertEqual((exited["provider"], exited["event_code"]), ("Code.exe", 2))
+
+    def test_process_diff_distinguishes_reused_pid_for_different_executable(self):
+        previous = {101: Process(101, 10, "Code.exe")}
+        current = {101: Process(101, 10, "notepad.exe")}
+        records = process_changes(previous, current, 100, "test")
+        self.assertEqual([(event["provider"], event["event_code"]) for event in records],
+                         [("Code.exe", 2), ("notepad.exe", 1)])
+
     def test_normalizes_event_data_and_keeps_repeated_fields(self):
         event = normalize_event("""
             <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
