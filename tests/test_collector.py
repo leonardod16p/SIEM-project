@@ -4,11 +4,50 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from src.collector.store import Store
-from src.collector.windows_events import normalize_event
+from src.collector.windows_events import (
+    DEFENDER, PLUG_AND_PLAY, UPDATE_PROVIDER, WINDOWS_UPDATE,
+    event_display, normalize_event, subscription_query,
+)
 from src.collector.windows_processes import Process, process_changes
 
 
 class CollectorTests(unittest.TestCase):
+    def test_windows_update_also_subscribes_to_its_system_events(self):
+        dedicated = subscription_query([WINDOWS_UPDATE])
+        self.assertIn(f"Provider[@Name=\"{UPDATE_PROVIDER}\"]", dedicated)
+        combined = subscription_query(["System", WINDOWS_UPDATE])
+        self.assertIn("<Select Path='System'>*</Select>", combined)
+        self.assertNotIn("Provider[@Name", combined)
+
+    def test_operational_event_labels_require_the_correct_provider_and_channel(self):
+        defender = {"channel": DEFENDER, "provider": "Microsoft-Windows-Windows Defender"}
+        self.assertEqual(event_display({**defender, "event_code": 5001})["action"],
+                         "Proteção em tempo real desativada")
+        self.assertEqual(event_display({**defender, "event_code": 5007})["action"], "Configuração alterada")
+        self.assertIsNone(event_display({**defender, "provider": "Outro", "event_code": 5001})["action"])
+        self.assertEqual(event_display({"channel": PLUG_AND_PLAY, "provider": "Microsoft-Windows-Kernel-PnP",
+                                        "event_code": 411})["action"], "Falha ao iniciar dispositivo")
+
+    def test_windows_update_filter_combines_its_two_windows_channels(self):
+        with TemporaryDirectory() as folder:
+            store = Store(Path(folder) / "events.sqlite")
+            session_id = store.create_session(WINDOWS_UPDATE, "Windows Update", source="system")
+            db = store.connect()
+            try:
+                for channel, provider, code in (
+                    ("System", UPDATE_PROVIDER, 19), (WINDOWS_UPDATE, UPDATE_PROVIDER, 25),
+                    ("System", "Outro", 19),
+                ):
+                    store.insert_system_event(db, session_id, {
+                        "timestamp_us": 100, "channel": channel, "provider": provider, "event_code": code,
+                        "level": 4, "computer": "teste", "record_id": None, "details": {},
+                    })
+            finally:
+                db.close()
+            rows, _ = store.system_events(session_id, "", WINDOWS_UPDATE, "", 0)
+            self.assertEqual([event["event_code"] for event in rows], [25, 19])
+            self.assertEqual(event_display(rows[1])["source_label"], "Windows Update")
+
     def test_process_diff_reports_lifecycle_without_repeating_existing_processes(self):
         parent = Process(10, 2, "explorer.exe")
         code = Process(101, 10, "Code.exe")

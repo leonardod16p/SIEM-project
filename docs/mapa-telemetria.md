@@ -8,6 +8,7 @@ O SIEM coleta sinais do computador, da rede e dos serviços que a pessoa usa. Pa
 | --- | --- | --- |
 | Interface de rede | Pacotes vistos pelo sniffer, horário, endereços, portas, tamanho e campos dos cabeçalhos decodificados. | Mostra tráfego na interface escolhida. Atribuir uma conexão a um executável requer uma fonte no computador. |
 | Windows Event Log | Novos eventos dos canais `System` e `Application`, com provedor, ID, nível e dados disponíveis. | Cada provedor decide quais ações registram um evento. A coleta começa quando a sessão é iniciada. |
+| Canais operacionais opcionais | Plug and Play, Windows Update e Microsoft Defender. | A fonte **Windows Update** reúne seu canal operacional e os registros do provedor em `System`. O estado atual do Defender pode ser consultado separadamente do histórico de eventos. |
 | Processos do Windows | Início e encerramento observados, executável, PID e PID do processo pai. | O monitor compara a lista de processos em intervalos de aproximadamente meio segundo. Processos que começam e terminam entre duas leituras podem passar despercebidos. |
 
 ## Rastros no computador Windows
@@ -39,7 +40,7 @@ O SIEM coleta sinais do computador, da rede e dos serviços que a pessoa usa. Pa
 ## Como aumentar a cobertura
 
 1. **Tornar as fontes visíveis na interface.** Mostrar se cada fonte está disponível, habilitada e legível, além do último evento recebido. Para testar, use uma execução controlada do VS Code e a conexão de um USB. Confirme cada registro na fonte original e no SQLite.
-2. **Adicionar canais operacionais do Windows por escolha da sessão.** Começar por Plug and Play, atualizações e Defender. Usar um teste por canal para identificar a ação, o provedor e o horário.
+2. **Validar os canais operacionais em uso.** Testar ações de Plug and Play, atualizações e Defender. Conferir os IDs, os horários e os registros correspondentes na fonte original.
 3. **Agrupar pacotes em conexões e associá-las aos processos.** Preservar a referência aos registros de origem. Usar o identificador de processo fornecido pela fonte ou máquina, PID e horário de início, pois o Windows pode reutilizar PIDs.
 4. **Expandir para auditoria e fontes externas conforme a cobertura necessária.** Validar a política e a permissão de cada canal. Integrar depois os registros de DNS, firewall, DHCP, VPN ou aplicativos dos ambientes monitorados.
 

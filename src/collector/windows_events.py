@@ -2,11 +2,25 @@ from contextlib import contextmanager
 import ctypes
 from ctypes import wintypes
 from datetime import datetime, timezone
+import json
+import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 
-CHANNELS = ("System", "Application")
+PLUG_AND_PLAY = "Microsoft-Windows-Kernel-PnP/Configuration"
+WINDOWS_UPDATE = "Microsoft-Windows-WindowsUpdateClient/Operational"
+DEFENDER = "Microsoft-Windows-Windows Defender/Operational"
+UPDATE_PROVIDER = "Microsoft-Windows-WindowsUpdateClient"
+CHANNEL_LABELS = {
+    "System": "System",
+    "Application": "Application",
+    PLUG_AND_PLAY: "Plug and Play",
+    WINDOWS_UPDATE: "Windows Update",
+    DEFENDER: "Microsoft Defender",
+}
+CHANNELS = tuple(CHANNEL_LABELS)
 SUBSCRIBE_TO_FUTURE_EVENTS = 1
 RENDER_EVENT_XML = 1
 FORMAT_EVENT_MESSAGE = 1
@@ -16,10 +30,86 @@ ERROR_TIMEOUT = 1460
 ERROR_INVALID_OPERATION = 4317
 EVENT_BATCH_SIZE = 32
 NAMESPACE = {"e": "http://schemas.microsoft.com/win/2004/08/events/event"}
+EVENT_ACTIONS = {
+    ("Microsoft-Windows-Kernel-PnP", PLUG_AND_PLAY): {
+        400: "Dispositivo configurado",
+        410: "Dispositivo iniciado",
+        411: "Falha ao iniciar dispositivo",
+        420: "Dispositivo removido da configuração",
+        430: "Instalação adicional necessária",
+    },
+    (UPDATE_PROVIDER, "System"): {
+        19: "Atualização instalada",
+        20: "Falha na instalação",
+        21: "Reinicialização necessária",
+        43: "Instalação iniciada",
+        44: "Download iniciado",
+    },
+    (UPDATE_PROVIDER, WINDOWS_UPDATE): {
+        25: "Falha ao verificar atualizações",
+        31: "Falha no download",
+    },
+    ("Microsoft-Windows-Windows Defender", DEFENDER): {
+        1000: "Verificação iniciada",
+        1001: "Verificação concluída",
+        1116: "Ameaça detectada",
+        1117: "Ação sobre uma ameaça",
+        3002: "Falha na proteção em tempo real",
+        5000: "Proteção em tempo real ativada",
+        5001: "Proteção em tempo real desativada",
+        5007: "Configuração alterada",
+        5010: "Verificação de spyware desativada",
+        5012: "Verificação de vírus desativada",
+        5013: "Alteração bloqueada pela proteção do Defender",
+    },
+}
 
 
 def supported():
     return sys.platform == "win32"
+
+
+def defender_status():
+    command = (
+        "Get-MpComputerStatus -ErrorAction Stop | "
+        "Select-Object AntivirusEnabled,RealTimeProtectionEnabled | ConvertTo-Json -Compress"
+    )
+    result = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
+        capture_output=True, encoding="utf-8", errors="replace", check=True, timeout=10,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    status = json.loads(result.stdout)
+    if not isinstance(status, dict):
+        raise ValueError("O Windows não retornou os campos de proteção esperados.")
+
+    def reading(key):
+        value = status.get(key)
+        return value if isinstance(value, bool) else None
+
+    return {
+        "antivirus_enabled": reading("AntivirusEnabled"),
+        "realtime_enabled": reading("RealTimeProtectionEnabled"),
+        "checked_at_ms": time.time_ns() // 1_000_000,
+    }
+
+
+def event_display(event):
+    channel = event["channel"]
+    provider = event["provider"]
+    source = WINDOWS_UPDATE if channel == "System" and provider == UPDATE_PROVIDER else channel
+    return {
+        "source_label": CHANNEL_LABELS.get(source, source),
+        "action": EVENT_ACTIONS.get((provider, channel), {}).get(event["event_code"]),
+    }
+
+
+def subscription_query(channels):
+    selectors = [f"<Select Path='{channel}'>*</Select>" for channel in channels]
+    if WINDOWS_UPDATE in channels and "System" not in channels:
+        # The provider publishes installation outcomes in System and other events in Operational.
+        selectors.append(f'<Select Path="System">*[System[Provider[@Name="{UPDATE_PROVIDER}"]]]</Select>')
+    return "<QueryList><Query Id='0'>" + "".join(selectors) + "</Query></QueryList>"
 
 
 def _bind(dll, name, arguments, result):
@@ -62,11 +152,8 @@ class WindowsEvents:
             raise ctypes.WinError(ctypes.get_last_error())
         subscription = None
         try:
-            query = "<QueryList><Query Id='0'>" + "".join(
-                f"<Select Path='{channel}'>*</Select>" for channel in channels
-            ) + "</Query></QueryList>"
             subscription = self.subscribe(
-                None, signal, None, query, None, None, None, SUBSCRIBE_TO_FUTURE_EVENTS,
+                None, signal, None, subscription_query(channels), None, None, None, SUBSCRIBE_TO_FUTURE_EVENTS,
             )
             if not subscription:
                 raise ctypes.WinError(ctypes.get_last_error())

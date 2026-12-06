@@ -95,7 +95,7 @@ body {
     color: #bed0e5;
 }
 main { width: 100%; max-width: 1620px; padding: 30px clamp(18px, 4vw, 56px) 44px; }
-.page-header, .panel-header, .capture-controls, .filters, .panel-title, .pager {
+.page-header, .panel-header, .capture-controls, .filters, .panel-title, .pager, .defender-status {
     display: flex;
     gap: 12px;
     align-items: center;
@@ -120,7 +120,7 @@ h2 { font-size: 20px; }
 .status::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
 .status[data-state="running"] { color: var(--green); background: #e9f7f1; border-color: #c6e9da; }
 .status[data-state="error"] { color: #a82534; }
-.capture-controls, .summary > div, .packets, .inspector {
+.capture-controls, .summary > div, .packets, .inspector, .defender-status {
     border: 1px solid var(--line);
     background: var(--surface);
     border-radius: 11px;
@@ -163,6 +163,9 @@ button:disabled, select:disabled { opacity: .58; cursor: default; }
 .stop { background: #fff3f4; border-color: #e8adb6; color: #9b2334; }
 .stop:hover:enabled { background: #fce2e5; }
 .error { background: #fff3f4; border: 1px solid #f0bac2; border-radius: 8px; padding: 11px 13px; color: #8d2335; }
+.defender-status { justify-content: space-between; flex-wrap: wrap; margin-top: 12px; padding: 13px 16px; }
+.defender-status h2 { font-size: 15px; }
+.defender-status p { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
 .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 .summary > div { padding: 13px 16px; }
 dt { font-size: 13px; color: var(--muted); }
@@ -179,6 +182,7 @@ th, td { text-align: left; padding: 9px 15px; white-space: nowrap; border-block-
 th { position: sticky; top: 0; background: #f5f7fa; color: var(--muted); font-weight: 650; }
 td { font-family: var(--mono); }
 .provider { max-width: clamp(150px, 22vw, 320px); overflow: hidden; text-overflow: ellipsis; }
+.event-summary { max-width: clamp(185px, 27vw, 380px); overflow: hidden; text-overflow: ellipsis; }
 tbody tr:hover { background: #f6f9fd; }
 tbody tr { cursor: pointer; }
 tbody tr.selected-row { background: #e6f0fc; }
