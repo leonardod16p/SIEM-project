@@ -27,6 +27,12 @@ flowchart LR
 
 O arquivo `data/capture.sqlite3` fica na pasta do projeto. A tabela `sessions` guarda a fonte, a interface ou os canais escolhidos, o horário e o estado de cada sessão. As tabelas `packets` e `system_events` guardam os registros associados à sessão. O JSON do sniffer é o formato de transporte. O SQLite mantém o histórico que a interface consulta depois que a coleta termina. [Código do armazenamento](src/collector/store.py)
 
+### Linha do tempo
+
+A [Linha do tempo](http://127.0.0.1:8765/timeline) combina as tabelas existentes em uma consulta ordenada. Cada registro traz o tipo, a fonte, o horário em microssegundos UTC, a sessão e a referência ao registro original. Os campos específicos, como endereços de rede, executável ou ID do evento do Windows, continuam disponíveis nos detalhes.
+
+O campo `time_basis` indica se o horário veio do pacote capturado, da leitura em que o monitor observou um processo ou do evento publicado pelo Windows. O navegador converte esses horários para o horário local. Os filtros de período, tipo e busca atuam sobre o histórico das sessões armazenadas. [Consulta da linha do tempo](src/collector/timeline.py)
+
 ## Executar no Windows
 
 Use Python 3.10 ou superior, MSYS2 UCRT64 (GCC), o driver Npcap e seu SDK. Na pasta do projeto, execute o comando abaixo. [Npcap e SDK](https://npcap.com/#download)
@@ -64,7 +70,7 @@ O sniffer também pode ser aberto diretamente no terminal. A opção `--list-int
 
 ## Testes
 
-Os testes automatizados cobrem a normalização dos eventos do Windows, o início e o encerramento de processos e a leitura das sessões gravadas com o esquema anterior do SQLite.
+Os testes automatizados cobrem a normalização dos eventos do Windows, o início e o encerramento de processos, a leitura de sessões anteriores e a paginação da linha do tempo entre fontes.
 
 ```sh
 python -m unittest discover -s tests -v

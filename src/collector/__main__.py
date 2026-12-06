@@ -12,6 +12,7 @@ import webbrowser
 from .capture import CaptureError, CaptureService
 from .store import Store
 from .system_logs import SYSTEM_SOURCES, SystemLogService
+from .timeline import KINDS, parse_cursor, timeline_page
 from .windows_events import CHANNEL_LABELS, defender_status, event_display, supported as windows_events_supported
 
 
@@ -19,7 +20,9 @@ ROOT = Path(__file__).resolve().parents[2]
 WEB = Path(__file__).with_name("web")
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/timeline": ("timeline.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/timeline.js": ("timeline.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
 }
 
@@ -88,10 +91,22 @@ class CollectorHandler(BaseHTTPRequestHandler):
                 return {"active": service.active_state()}, HTTPStatus.OK
         elif parts == ["api", "interfaces"]:
             return capture.interfaces(), HTTPStatus.OK
+        elif parts == ["api", "timeline"]:
+            query = parse_qs(route.query)
+            kind = query.get("kind", [""])[0]
+            if kind and kind not in KINDS:
+                raise RequestError(HTTPStatus.BAD_REQUEST, "Tipo de registro inválido.")
+            since = int(query["since"][0]) if "since" in query else None
+            until = int(query["until"][0]) if "until" in query else None
+            if since is not None and until is not None and since > until:
+                raise RequestError(HTTPStatus.BAD_REQUEST, "A data inicial deve vir antes da final.")
+            return timeline_page(store, kind, query.get("search", [""])[0][:120],
+                                 since, until, parse_cursor(query.get("before", [""])[0])), HTTPStatus.OK
         elif parts == ["api", "log-channels"]:
             return {
                 "channels": SYSTEM_SOURCES if windows_events_supported() else [],
                 "labels": CHANNEL_LABELS,
+                "timeline": True,
             }, HTTPStatus.OK
         elif parts == ["api", "defender", "status"]:
             if not windows_events_supported():

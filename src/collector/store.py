@@ -53,6 +53,8 @@ class Store:
                     details TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS system_events_by_session ON system_events (session_id, id);
+                CREATE INDEX IF NOT EXISTS packets_by_time ON packets (timestamp_us, id);
+                CREATE INDEX IF NOT EXISTS system_events_by_time ON system_events (timestamp_us, id);
             """)
             db.execute("BEGIN IMMEDIATE")
             if "source" not in {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}:
