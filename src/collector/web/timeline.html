@@ -9,24 +9,18 @@
     <script src="/timeline.js" defer></script>
 </head>
 <body>
-    <aside class="sidebar">
-        <div class="brand"><span class="brand-icon" aria-hidden="true"></span> SIEM Project</div>
-        <div class="section-label">Fontes</div>
+    <header class="topbar">
+        <div class="brand"><svg aria-hidden="true" class="icon"><use href="/icons.svg#logo"/></svg>SIEM Project</div>
         <nav class="sources" aria-label="Fontes de coleta">
-            <a href="/" class="source-link">Rede</a>
-            <a href="/?source=system" class="source-link">Sistema</a>
-            <a href="/timeline" class="timeline-nav" aria-current="page">Linha do tempo</a>
+            <a href="/" class="source-link"><svg aria-hidden="true" class="icon"><use href="/icons.svg#net"/></svg>Rede</a>
+            <a href="/?source=system" class="source-link"><svg aria-hidden="true" class="icon"><use href="/icons.svg#pc"/></svg>Sistema</a>
+            <a href="/timeline" class="timeline-nav" aria-current="page"><svg aria-hidden="true" class="icon"><use href="/icons.svg#time"/></svg>Linha do tempo</a>
         </nav>
-    </aside>
-    <main>
-        <header class="page-header">
-            <div>
-                <h1>Linha do tempo</h1>
-                <p class="timeline-description">Pacotes, processos e eventos do Windows das sessões gravadas.</p>
-            </div>
-            <button id="timeline-refresh" class="secondary" type="button">Atualizar</button>
-        </header>
-        <form id="timeline-filters" class="capture-controls timeline-filters">
+        <span class="local"><svg aria-hidden="true" class="icon"><use href="/icons.svg#data"/></svg>Base local</span>
+    </header>
+    <aside class="sidebar">
+        <div class="section-label"><svg aria-hidden="true" class="icon"><use href="/icons.svg#filter"/></svg>Filtros</div>
+        <form id="timeline-filters" class="timeline-filters">
             <div>
                 <label for="timeline-kind">Tipo</label>
                 <select id="timeline-kind">
@@ -41,10 +35,6 @@
                 <input id="timeline-ip" type="search" maxlength="64" placeholder="IPv4 ou IPv6">
             </div>
             <div>
-                <label for="timeline-search">Busca</label>
-                <input id="timeline-search" type="search" maxlength="120" placeholder="IP, processo, provedor ou ID">
-            </div>
-            <div>
                 <label for="timeline-start">De</label>
                 <input id="timeline-start" type="datetime-local" step="1">
             </div>
@@ -54,6 +44,17 @@
             </div>
             <button type="submit" class="primary">Aplicar filtros</button>
         </form>
+    </aside>
+    <main>
+        <div class="search"><svg aria-hidden="true" class="icon"><use href="/icons.svg#search"/></svg><input form="timeline-filters" id="timeline-search" type="search" maxlength="120" aria-label="Busca" placeholder="Buscar por IP, processo, provedor ou ID"></div>
+        <header class="page-header">
+            <div class="waves" aria-hidden="true"></div>
+            <div>
+                <h1>Linha do tempo</h1>
+                <p class="timeline-description">Pacotes, processos e eventos do Windows das sessões gravadas.</p>
+            </div>
+            <button id="timeline-refresh" class="secondary" type="button"><svg aria-hidden="true" class="icon"><use href="/icons.svg#refresh"/></svg>Atualizar</button>
+        </header>
         <p id="timeline-error" class="error" role="alert" hidden></p>
         <section id="ip-summary" class="packets ip-summary" aria-labelledby="ip-title" hidden>
             <div class="panel-header">

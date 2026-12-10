@@ -23,6 +23,8 @@ ASSETS = {
     "/timeline": ("timeline.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/timeline.js": ("timeline.js", "text/javascript; charset=utf-8"),
+    "/mesh.svg": ("mesh.svg", "image/svg+xml"),
+    "/icons.svg": ("icons.svg", "image/svg+xml"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
 }
 

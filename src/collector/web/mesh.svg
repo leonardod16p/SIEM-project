@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 110">
+    <defs>
+        <pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r=".8" fill="#ffa563" opacity=".35"/>
+        </pattern>
+        <g id="node" fill="#ffa262">
+            <circle r="11" opacity=".18"/>
+            <circle r="4"/>
+        </g>
+    </defs>
+    <rect width="640" height="110" fill="url(#grid)"/>
+    <g fill="none" stroke="#ff9148" stroke-width="1.3">
+        <path d="M0 84h142l49-49h91l35 35h94l45-45h112l32-32"/>
+        <path opacity=".6" d="M0 65h105l48-48h108l36-36M127 120l65-65h56l42 42h102l42-42h84l62 62M316 70l79-79M410 70l46 46M493 25l25 30h122"/>
+        <path opacity=".45" d="M70 35h90l80 80M221 35l45-45M317 70l-50 50M369 70l70-70h88M490 110l51-51h90"/>
+        <circle cx="411" cy="70" r="31"/>
+        <circle cx="411" cy="70" r="44" stroke-dasharray="3 5"/>
+    </g>
+    <use href="#node" x="191" y="35"/>
+    <use href="#node" x="317" y="70"/>
+    <use href="#node" x="411" y="70"/>
+    <use href="#node" x="456" y="25"/>
+    <use href="#node" x="518" y="55"/>
+</svg>

@@ -9,30 +9,70 @@
     <script src="/app.js" defer></script>
 </head>
 <body>
-    <aside class="sidebar">
-        <div class="brand"><span class="brand-icon" aria-hidden="true"></span> SIEM Project</div>
-        <div class="section-label">Fontes</div>
+    <header class="topbar">
+        <div class="brand"><svg aria-hidden="true" class="icon"><use href="/icons.svg#logo"/></svg>SIEM Project</div>
         <nav class="sources" aria-label="Fontes de coleta">
-            <button id="network-source" type="button" class="session-button" aria-pressed="true">Rede</button>
-            <button id="system-source" type="button" class="session-button" aria-pressed="false">Sistema</button>
-            <a id="timeline-link" class="timeline-nav" href="/timeline" hidden>Linha do tempo</a>
+            <button id="network-source" type="button" class="source-link" aria-pressed="true"><svg aria-hidden="true" class="icon"><use href="/icons.svg#net"/></svg>Rede</button>
+            <button id="system-source" type="button" class="source-link" aria-pressed="false"><svg aria-hidden="true" class="icon"><use href="/icons.svg#pc"/></svg>Sistema</button>
+            <a id="timeline-link" class="timeline-nav" href="/timeline" hidden><svg aria-hidden="true" class="icon"><use href="/icons.svg#time"/></svg>Linha do tempo</a>
         </nav>
-        <div class="section-label">Sessões</div>
+        <span class="local"><svg aria-hidden="true" class="icon"><use href="/icons.svg#data"/></svg>Base local</span>
+    </header>
+    <aside class="sidebar">
+        <div class="section-label"><svg aria-hidden="true" class="icon"><use href="/icons.svg#filter"/></svg>Filtros</div>
+        <form id="filters" class="filters">
+            <div id="network-filters" class="filter-group">
+                <label for="ip-filter">Endereço IP</label>
+                <input id="ip-filter" type="search" maxlength="64" placeholder="IPv4 ou IPv6">
+                <label for="protocol-filter">Protocolo</label>
+                <select id="protocol-filter">
+                <option value="">Todos os protocolos</option>
+                <option value="TCP">TCP</option>
+                <option value="UDP">UDP</option>
+                <option value="ICMP">ICMP</option>
+                <option value="ICMPv6">ICMPv6</option>
+                <option value="IGMP">IGMP</option>
+                <option value="ARP">ARP</option>
+                <option value="IPv4">IPv4</option>
+                <option value="IPv6">IPv6</option>
+                <option value="Outro">Outro</option>
+                </select>
+            </div>
+            <div id="system-filters" class="filter-group" hidden>
+                <label for="event-filter">Busca</label>
+                <input id="event-filter" type="search" maxlength="120" placeholder="Origem ou ID">
+                <label for="channel-filter">Fonte</label>
+                <select id="channel-filter">
+                    <option value="">Todas as fontes</option>
+                </select>
+                <label for="level-filter">Nível</label>
+                <select id="level-filter">
+                    <option value="">Todos os níveis</option>
+                    <option value="1">Crítico</option>
+                    <option value="2">Erro</option>
+                    <option value="3">Aviso</option>
+                    <option value="4">Informação</option>
+                    <option value="5">Detalhado</option>
+                    <option value="0">Não especificado</option>
+                </select>
+            </div>
+        </form>
+        <div class="section-label"><svg aria-hidden="true" class="icon"><use href="/icons.svg#clock"/></svg>Sessões</div>
         <nav id="sessions" aria-label="Histórico de sessões"></nav>
         <p id="no-sessions" class="sidebar-note">As capturas aparecem aqui.</p>
     </aside>
     <main>
         <header class="page-header">
+            <div class="waves" aria-hidden="true"></div>
             <h1 id="heading">Coleta de rede</h1>
             <span class="status" id="service-status" data-state="idle">Conectando</span>
         </header>
-
         <section class="capture-controls" aria-label="Controles de captura">
             <div id="network-settings" class="interface-field">
                 <label for="interface">Interface de rede</label>
                 <select id="interface" disabled><option value="">Buscando interfaces…</option></select>
             </div>
-            <button id="reload-interfaces" type="button" class="secondary">Atualizar interfaces</button>
+            <button id="reload-interfaces" type="button" class="secondary" aria-label="Atualizar interfaces" title="Atualizar interfaces"><svg aria-hidden="true" class="icon"><use href="/icons.svg#refresh"/></svg></button>
             <fieldset id="system-settings" hidden>
                 <legend>Fontes do Windows</legend>
                 <div id="log-channels"></div>
@@ -49,56 +89,17 @@
             </div>
             <button id="check-defender" class="secondary" type="button">Consultar proteção</button>
         </section>
-
         <dl class="summary">
-            <div><dt id="count-label">Pacotes registrados</dt><dd id="packet-count">—</dd></div>
-            <div><dt id="volume-label">Volume observado</dt><dd id="total-bytes">—</dd></div>
-            <div><dt>Início da sessão</dt><dd id="session-start" class="timestamp">—</dd></div>
+            <div><svg aria-hidden="true" class="icon"><use href="/icons.svg#data"/></svg><dt id="count-label">Pacotes registrados</dt><dd id="packet-count">—</dd></div>
+            <div><svg aria-hidden="true" class="icon"><use href="/icons.svg#volume"/></svg><dt id="volume-label">Volume observado</dt><dd id="total-bytes">—</dd></div>
+            <div><svg aria-hidden="true" class="icon"><use href="/icons.svg#clock"/></svg><dt>Início da sessão</dt><dd id="session-start" class="timestamp">—</dd></div>
         </dl>
-
         <section class="packets" aria-labelledby="packets-title">
             <div class="panel-header">
                 <div class="panel-title">
                     <h2 id="packets-title">Pacotes</h2>
                     <span id="viewing" class="viewing"></span>
                 </div>
-                <form id="filters" class="filters">
-                    <div id="network-filters" class="filter-group">
-                        <label class="sr-only" for="ip-filter">Filtrar por IP</label>
-                        <input id="ip-filter" type="search" maxlength="64" placeholder="Filtrar por IP">
-                        <label class="sr-only" for="protocol-filter">Filtrar por protocolo</label>
-                        <select id="protocol-filter">
-                        <option value="">Todos os protocolos</option>
-                        <option value="TCP">TCP</option>
-                        <option value="UDP">UDP</option>
-                        <option value="ICMP">ICMP</option>
-                        <option value="ICMPv6">ICMPv6</option>
-                        <option value="IGMP">IGMP</option>
-                        <option value="ARP">ARP</option>
-                        <option value="IPv4">IPv4</option>
-                        <option value="IPv6">IPv6</option>
-                        <option value="Outro">Outro</option>
-                        </select>
-                    </div>
-                    <div id="system-filters" class="filter-group" hidden>
-                        <label class="sr-only" for="event-filter">Filtrar por origem ou ID</label>
-                        <input id="event-filter" type="search" maxlength="120" placeholder="Origem ou ID">
-                        <label class="sr-only" for="channel-filter">Filtrar por fonte</label>
-                        <select id="channel-filter">
-                            <option value="">Todas as fontes</option>
-                        </select>
-                        <label class="sr-only" for="level-filter">Filtrar por nível</label>
-                        <select id="level-filter">
-                            <option value="">Todos os níveis</option>
-                            <option value="1">Crítico</option>
-                            <option value="2">Erro</option>
-                            <option value="3">Aviso</option>
-                            <option value="4">Informação</option>
-                            <option value="5">Detalhado</option>
-                            <option value="0">Não especificado</option>
-                        </select>
-                    </div>
-                </form>
             </div>
             <div class="table-scroll">
                 <table>
