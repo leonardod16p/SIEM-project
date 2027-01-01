@@ -33,6 +33,20 @@ A [Linha do tempo](http://127.0.0.1:8765/timeline) combina as tabelas existentes
 
 O campo `time_basis` indica se o horário veio do pacote capturado, da leitura em que o monitor observou um processo ou do evento publicado pelo Windows. O navegador converte esses horários para o horário local. Os filtros de período, tipo e busca atuam sobre o histórico das sessões armazenadas. [Consulta da linha do tempo](src/collector/timeline.py)
 
+### Investigar um IP
+
+Na **Linha do tempo**, preencha **IP em foco** ou clique em um endereço na tabela. O filtro compara o IP completo com a origem e o destino de cada pacote. O resumo mostra a atividade no período selecionado, separa saída, entrada e pacotes com o mesmo IP nas duas pontas, e lista até 20 grupos pelo outro IP. O total de pacotes e bytes inclui todos os registros do filtro. Clique em **Sessão** para abrir o pacote original.
+
+Essa é uma forma de investigação usada em SIEMs. Você parte de um endereço, agrupa a atividade que compartilha esse endereço e abre os registros que sustentam a contagem. [Agrupamento no Security Onion](https://docs.securityonion.net/en/3/main/dashboards/)
+
+Para reproduzir o exemplo, inicie uma captura em uma interface **Loopback** na aba **Rede**. Na pasta do projeto, rode o simulador e, na Linha do tempo, filtre por `127.0.0.2`.
+
+```powershell
+python tools/demo_loopback.py
+```
+
+O script troca mensagens TCP e UDP entre endereços locais. O IP `127.0.0.2` conversa com `127.0.0.1` e `127.0.0.3`. O script também gera pacotes com o mesmo IP nas duas pontas e uma troca entre os dois outros IPs para conferir o filtro.
+
 ## Executar no Windows
 
 Use Python 3.10 ou superior, MSYS2 UCRT64 (GCC), o driver Npcap e seu SDK. Na pasta do projeto, execute o comando abaixo. [Npcap e SDK](https://npcap.com/#download)
@@ -70,7 +84,7 @@ O sniffer também pode ser aberto diretamente no terminal. A opção `--list-int
 
 ## Testes
 
-Os testes automatizados cobrem a normalização dos eventos do Windows, o início e o encerramento de processos, a leitura de sessões anteriores e a paginação da linha do tempo entre fontes.
+Os testes automatizados cobrem a normalização dos eventos do Windows, o início e o encerramento de processos, a leitura de sessões anteriores, a paginação da linha do tempo e o agrupamento por IP.
 
 ```sh
 python -m unittest discover -s tests -v

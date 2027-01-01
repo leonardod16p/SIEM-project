@@ -2,7 +2,7 @@
 
 const byId = (id) => document.getElementById(id);
 const controls = Object.fromEntries([
-    "filters", "kind", "search", "start", "end", "refresh", "error",
+    "filters", "kind", "ip", "search", "start", "end", "refresh", "error",
     "page", "rows", "empty", "pager", "latest", "older",
 ].map((name) => [name, byId("timeline-" + name)]));
 const timeFormat = new Intl.DateTimeFormat("pt-BR", {
@@ -14,6 +14,8 @@ const timeBasis = {
     observed: "Horário em que o monitor observou o processo",
     reported: "Horário registrado pelo Windows",
 };
+const directionLabels = { sent: "Saída", received: "Entrada", same: "Mesmo IP" };
+const number = new Intl.NumberFormat("pt-BR");
 
 let filters = new URLSearchParams();
 let before = null;
@@ -26,19 +28,23 @@ function showError(message = "") {
     controls.error.hidden = !message;
 }
 
-function endpoint(ip, port) {
-    if (!ip) return "—";
-    if (port == null) return ip;
-    return (ip.includes(":") ? "[" + ip + "]" : ip) + ":" + port;
+function ipLink(ip, label = ip) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ip-link";
+    button.textContent = label;
+    button.title = "Colocar " + ip + " em foco";
+    button.addEventListener("click", () => {
+        controls.ip.value = ip;
+        controls.filters.requestSubmit();
+    });
+    return button;
 }
 
-function subject(record) {
-    if (record.kind === "packet") {
-        const network = record.network;
-        return endpoint(network.source_ip, network.source_port) + " → "
-            + endpoint(network.destination_ip, network.destination_port);
-    }
-    return record.executable || record.windows?.provider || record.host || "—";
+function endpoint(ip, port) {
+    if (!ip) return "—";
+    const label = port == null ? ip : (ip.includes(":") ? "[" + ip + "]" : ip) + ":" + port;
+    return ipLink(ip, label);
 }
 
 function renderRow(record) {
@@ -57,11 +63,17 @@ function renderRow(record) {
     row.insertCell().append(source);
 
     row.insertCell().textContent = record.network
-        ? record.network.protocol + " · " + record.network.length + " B"
+        ? [record.network.protocol, record.network.length + " B", directionLabels[record.direction]]
+            .filter(Boolean).join(" · ")
         : record.action;
     const detail = row.insertCell();
     detail.className = "timeline-subject";
-    detail.textContent = subject(record);
+    if (record.network) {
+        const { source_ip, source_port, destination_ip, destination_port } = record.network;
+        detail.append(endpoint(source_ip, source_port), " → ", endpoint(destination_ip, destination_port));
+    } else {
+        detail.textContent = record.executable || record.windows?.provider || record.host || "—";
+    }
     detail.title = detail.textContent;
 
     const url = new URLSearchParams({
@@ -76,8 +88,8 @@ function renderRow(record) {
     return row;
 }
 
-function render({ events, before: cursor }) {
-    const keys = events.map(({ key }) => key).join(",");
+function render({ events, before: cursor, ip, summary }) {
+    const keys = (ip || "") + "/" + events.map(({ key }) => key).join(",");
     if (keys !== visibleRecords) {
         controls.rows.replaceChildren(...events.map(renderRow));
         visibleRecords = keys;
@@ -90,6 +102,33 @@ function render({ events, before: cursor }) {
     controls.pager.hidden = !before && !next;
     controls.latest.disabled = !before;
     controls.older.disabled = !next;
+    if (!ip || summary) renderSummary(ip, summary);
+}
+
+function renderSummary(ip, summary) {
+    byId("ip-summary").hidden = !summary;
+    if (!summary) return;
+    byId("ip-title").textContent = "Atividade de " + ip;
+    const visiblePeers = summary.peers.filter(({ peer }) => peer).length;
+    byId("ip-description").textContent = number.format(summary.peer_count) + " IPs distintos · "
+        + number.format(summary.bytes) + " B observados"
+        + (summary.peer_count > visiblePeers ? " · " + number.format(visiblePeers) + " IPs exibidos" : "");
+    for (const [id, value] of Object.entries({
+        packets: summary.packets, sent: summary.sent, received: summary.received, same: summary.same_ip,
+    })) {
+        byId("ip-" + id).textContent = number.format(value);
+    }
+    const rows = summary.peers.map((peer) => {
+        const row = document.createElement("tr");
+        row.insertCell().append(peer.same_ip ? "Mesmo IP" : peer.peer ? ipLink(peer.peer) : "IP indisponível");
+        for (const value of [peer.sent, peer.received, peer.packets, peer.bytes + " B"]) {
+            const cell = row.insertCell();
+            cell.className = "size";
+            cell.textContent = typeof value === "number" ? number.format(value) : value;
+        }
+        return row;
+    });
+    byId("ip-peers").replaceChildren(...rows);
 }
 
 async function load({ automatic = false } = {}) {
@@ -128,6 +167,11 @@ controls.filters.addEventListener("submit", (event) => {
         return;
     }
     filters = new URLSearchParams();
+    const ip = controls.ip.value.trim();
+    if (ip) {
+        filters.set("ip", ip);
+        controls.kind.value = "packet";
+    }
     if (controls.kind.value) filters.set("kind", controls.kind.value);
     if (controls.search.value.trim()) filters.set("search", controls.search.value.trim());
     if (start !== null) filters.set("since", start * 1000);
@@ -137,6 +181,11 @@ controls.filters.addEventListener("submit", (event) => {
 controls.refresh.addEventListener("click", () => showPage());
 controls.latest.addEventListener("click", () => showPage());
 controls.older.addEventListener("click", () => showPage(next));
+byId("ip-clear").addEventListener("click", () => {
+    controls.ip.value = "";
+    controls.kind.value = "";
+    controls.filters.requestSubmit();
+});
 load();
 setInterval(() => {
     if (!before && !document.hidden) load({ automatic: true });

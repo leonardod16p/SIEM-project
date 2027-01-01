@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from src.collector.store import Store
-from src.collector.timeline import parse_cursor, timeline_page
+from src.collector.timeline import parse_cursor, parse_focus, timeline_page
 from src.collector.windows_events import UPDATE_PROVIDER
 
 
@@ -16,10 +16,10 @@ class TimelineTests(unittest.TestCase):
         self.network = self.store.create_session("loopback", "Rede")
         self.system = self.store.create_session("System", "Sistema", source="system")
 
-    def packet(self, db, timestamp):
+    def packet(self, db, timestamp, source="127.0.0.1", destination="127.0.0.1"):
         self.store.insert_packet(db, self.network, {
-            "timestamp_us": timestamp, "source_ip": "127.0.0.1", "source_port": 50001,
-            "destination_ip": "127.0.0.1", "destination_port": 50002, "protocol": "UDP", "length": 128,
+            "timestamp_us": timestamp, "source_ip": source, "source_port": 50001,
+            "destination_ip": destination, "destination_port": 50002, "protocol": "UDP", "length": 128,
         })
 
     def event(self, db, timestamp, channel, provider, code):
@@ -58,6 +58,44 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual(len(second["events"]), 10)
         self.assertEqual(len({row["key"] for row in first["events"] + second["events"]}), 110)
         self.assertIsNone(second["before"])
+
+    def test_ip_focus_matches_both_endpoints_exactly_and_groups_by_peer(self):
+        with closing(self.store.connect()) as db:
+            self.packet(db, 100, "192.0.2.2", "192.0.2.30")
+            self.packet(db, 200, "192.0.2.3", "192.0.2.2")
+            self.packet(db, 300, "192.0.2.2", "192.0.2.2")
+            self.packet(db, 400, "192.0.2.20", "192.0.2.30")
+            self.packet(db, 500, None, "192.0.2.2")
+            self.event(db, 550, "Application", "192.0.2.2", 19)
+            self.packet(db, 600, "192.0.2.2", "192.0.2.30")
+        focus = parse_focus("192.0.2.2")
+        result = timeline_page(self.store, "", "", 100, 500, None, focus)
+        self.assertEqual([event["timestamp_us"] for event in result["events"]], [500, 300, 200, 100])
+        self.assertEqual([event["direction"] for event in result["events"]],
+                         ["received", "same", "received", "sent"])
+        summary = result["summary"]
+        self.assertEqual((summary["packets"], summary["sent"], summary["received"], summary["same_ip"]),
+                         (4, 1, 2, 1))
+        self.assertEqual((summary["peer_count"], summary["bytes"]), (2, 512))
+        self.assertEqual({(row["peer"], row["same_ip"]) for row in summary["peers"]},
+                         {("192.0.2.30", 0), ("192.0.2.3", 0), (None, 0), (None, 1)})
+
+    def test_ip_focus_accepts_equivalent_ipv6_notation(self):
+        with closing(self.store.connect()) as db:
+            self.packet(db, 100, "::ffff:192.0.2.2", "2001:db8::30")
+        result = timeline_page(self.store, "", "", None, None, None,
+                               parse_focus("0:0:0:0:0:FFFF:C000:0202"))
+        self.assertEqual(result["summary"]["sent"], 1)
+        self.assertEqual(result["summary"]["peers"][0]["peer"], "2001:db8::30")
+
+    def test_ip_totals_cover_all_matches_even_when_only_top_peers_are_returned(self):
+        with closing(self.store.connect()) as db:
+            for host in range(1, 24):
+                self.packet(db, 100, "192.0.2.250", f"192.0.2.{host}")
+        summary = timeline_page(self.store, "", "", None, None, None,
+                                parse_focus("192.0.2.250"))["summary"]
+        self.assertEqual((summary["peer_count"], summary["packets"]), (23, 23))
+        self.assertEqual(len(summary["peers"]), 20)
 
 
 if __name__ == "__main__":

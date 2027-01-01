@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+    <symbol id="logo" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5"/></symbol>
+    <symbol id="net" viewBox="0 0 24 24"><path d="M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4M6 16v-4h12v4"/></symbol>
+    <symbol id="pc" viewBox="0 0 24 24"><path d="M3 4h18v13H3z M12 17v4 M8 21h8 M7 8l3 2-3 2 M13 12h3"/></symbol>
+    <symbol id="time" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="filter" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 18h10m4 0h4 M7 4h4v4H7z M13 16h4v4h-4z"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2"/></symbol>
+    <symbol id="data" viewBox="0 0 24 24"><path d="M4 5q8-5 16 0v14q-8 5-16 0z M4 5q8 5 16 0 M4 12q8 5 16 0"/></symbol>
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M7 20V4l-4 4m4-4 4 4 M17 4v16l-4-4m4 4 4-4"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5 M20 4v6h-6"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><path d="M16 9a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M14 14l7 7"/></symbol>
+</svg>
